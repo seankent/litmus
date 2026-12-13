@@ -24,7 +24,20 @@ class Logic:
         if not re.fullmatch(r"[01xz]+", binstr):
             raise ValueError(f"Invalid binstr: '{binstr}'")
 
-        self.binstr = binstr
+        self._binstr = binstr
+
+    ##########
+    # binstr #
+    ##########
+    @property
+    def binstr(self):
+        """
+        Returns the value as a string of 0, 1, x and z, e.g. "10xz".
+
+        Returns:
+            str: The binary string.
+        """
+        return self._binstr
 
     ###########
     # __len__ #
@@ -36,7 +49,7 @@ class Logic:
         Returns:
             int: The width in bits.
         """
-        return len(self.binstr)
+        return len(self._binstr)
 
     #########
     # undef #
@@ -48,7 +61,7 @@ class Logic:
         Returns:
             bool: True if the value contains x or z.
         """
-        if "x" in self.binstr or "z" in self.binstr:
+        if "x" in self._binstr or "z" in self._binstr:
             return True
         else:
             return False
@@ -63,7 +76,7 @@ class Logic:
         Returns:
             bool: True if any bit is 1.
         """
-        if "1" in self.binstr:
+        if "1" in self._binstr:
             return True
         else:
             return False
@@ -79,9 +92,9 @@ class Logic:
             int: The unsigned integer value.
         """
         if self.undef():
-            raise ValueError(f"Cannot convert '{self.binstr}' to int: contains x or z.")
+            raise ValueError(f"Cannot convert '{self._binstr}' to int: contains x or z.")
 
-        return int(self.binstr, base = 2)
+        return int(self._binstr, base = 2)
 
     #######
     # hex #
@@ -97,7 +110,7 @@ class Logic:
         txt = ""
 
         for i in range(len(self) - 1, -1, -4):
-            nibble = self.binstr[max(i - 3, 0):i + 1]
+            nibble = self._binstr[max(i - 3, 0):i + 1]
 
             if nibble == "z"*len(nibble):
                 txt = "z" + txt
@@ -118,7 +131,7 @@ class Logic:
         Returns:
             str: The binary literal.
         """
-        return f"{len(self)}'b" + self.binstr
+        return f"{len(self)}'b" + self._binstr
 
     #######
     # dec #
@@ -131,7 +144,7 @@ class Logic:
             str: The decimal literal.
         """
         if self.undef():
-            raise ValueError(f"Cannot convert '{self.binstr}' to decimal: contains x or z.")
+            raise ValueError(f"Cannot convert '{self._binstr}' to decimal: contains x or z.")
 
         return f"{len(self)}'d{int(self)}"
 
@@ -169,7 +182,7 @@ class Logic:
         Returns:
             int: The hash of the binary string.
         """
-        return hash(self.binstr)
+        return hash(self._binstr)
 
     ##########
     # __eq__ #
@@ -186,7 +199,7 @@ class Logic:
         """
         if not isinstance(other, Logic):
             return NotImplemented
-        elif self.binstr == other.binstr:
+        elif self._binstr == other._binstr:
             return True
         else:
             return False
@@ -209,7 +222,7 @@ class Logic:
             if index < 0 or index >= len(self):
                 raise IndexError(f"Bit index {index} out of range for width {len(self)}.")
 
-            return Logic(self.binstr[len(self) - index - 1])
+            return Logic(self._binstr[len(self) - index - 1])
 
         elif isinstance(index, slice):
 
@@ -232,7 +245,7 @@ class Logic:
             if stop < 0 or start >= len(self):
                 raise IndexError(f"Bit slice [{start}:{stop}] out of range for width {len(self)}.")
 
-            return Logic(self.binstr[len(self) - start - 1:len(self) - stop])
+            return Logic(self._binstr[len(self) - start - 1:len(self) - stop])
 
         else:
             raise TypeError(f"Invalid index type: {type(index).__name__}")
@@ -253,7 +266,7 @@ class Logic:
         if width < len(self):
             raise ValueError(f"Cannot extend width {len(self)} to {width}.")
 
-        return Logic(self.binstr.zfill(width))
+        return Logic(self._binstr.zfill(width))
 
     ###########
     # __and__ #
@@ -276,7 +289,7 @@ class Logic:
 
         binstr = ""
 
-        for a, b in zip(self.binstr, other.binstr):
+        for a, b in zip(self._binstr, other._binstr):
             if a == "0" or b == "0":
                 binstr += "0"
             elif a == "1" and b == "1":
@@ -307,7 +320,7 @@ class Logic:
 
         binstr = ""
 
-        for a, b in zip(self.binstr, other.binstr):
+        for a, b in zip(self._binstr, other._binstr):
             if a == "1" or b == "1":
                 binstr += "1"
             elif a == "0" and b == "0":
@@ -338,7 +351,7 @@ class Logic:
 
         binstr = ""
 
-        for a, b in zip(self.binstr, other.binstr):
+        for a, b in zip(self._binstr, other._binstr):
             if a in {"x", "z"} or b in {"x", "z"}:
                 binstr += "x"
             elif a == b:
@@ -360,7 +373,7 @@ class Logic:
         """
         binstr = ""
 
-        for a in self.binstr:
+        for a in self._binstr:
             if a == "0":
                 binstr += "1"
             elif a == "1":
