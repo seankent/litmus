@@ -40,10 +40,10 @@ class DirectedAcyclicGraph(Graph):
         if visited is None:
             visited = set()
 
-        if u not in self.adj_t:
+        if u not in self._adj_t:
             return visited
 
-        for v in self.adj_t[u]:
+        for v in self._adj_t[u]:
             if v not in visited:
                 visited.add(v)
                 self.ancestors(v, visited = visited)

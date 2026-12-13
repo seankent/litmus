@@ -14,8 +14,8 @@ class Graph:
         """
         Constructs an empty directed graph.
         """
-        self.adj = {}
-        self.adj_t = {}
+        self._adj = {}
+        self._adj_t = {}
 
     ############
     # __repr__ #
@@ -29,10 +29,10 @@ class Graph:
         """
         edges = 0
 
-        for u in self.adj:
-            edges += len(self.adj[u])
+        for u in self._adj:
+            edges += len(self._adj[u])
 
-        return f"<Graph: {len(self.adj)} vertices, {edges} edges>"
+        return f"<Graph: {len(self._adj)} vertices, {edges} edges>"
 
     ###########
     # __str__ #
@@ -44,7 +44,7 @@ class Graph:
         Returns:
             str: Each vertex mapped to its successors.
         """
-        return f"{self.adj}"
+        return f"{self._adj}"
 
     ############
     # __len__ #
@@ -56,7 +56,7 @@ class Graph:
         Returns:
             int: The number of vertices.
         """
-        return len(self.adj)
+        return len(self._adj)
 
     ################
     # __contains__ #
@@ -71,7 +71,7 @@ class Graph:
         Returns:
             bool: True if the vertex is in the graph.
         """
-        if u in self.adj:
+        if u in self._adj:
             return True
         else:
             return False
@@ -86,9 +86,9 @@ class Graph:
         Args:
             u (hashable): The vertex to add.
         """
-        if u not in self.adj:
-            self.adj[u] = set()
-            self.adj_t[u] = set()
+        if u not in self._adj:
+            self._adj[u] = set()
+            self._adj_t[u] = set()
 
     #################
     # remove_vertex #
@@ -100,17 +100,17 @@ class Graph:
         Args:
             u (hashable): The vertex to remove.
         """
-        if u not in self.adj:
+        if u not in self._adj:
             return
 
-        for v in self.adj[u]:
-            self.adj_t[v].discard(u)
+        for v in self._adj[u]:
+            self._adj_t[v].discard(u)
 
-        for v in self.adj_t[u]:
-            self.adj[v].discard(u)
+        for v in self._adj_t[u]:
+            self._adj[v].discard(u)
 
-        self.adj.pop(u)
-        self.adj_t.pop(u)
+        self._adj.pop(u)
+        self._adj_t.pop(u)
 
     ############
     # add_edge #
@@ -123,13 +123,13 @@ class Graph:
             u (hashable): The source vertex, which must be in the graph.
             v (hashable): The target vertex, which must be in the graph.
         """
-        if u not in self.adj:
+        if u not in self._adj:
             raise KeyError(f"Vertex '{u}' not in graph.")
-        if v not in self.adj:
+        if v not in self._adj:
             raise KeyError(f"Vertex '{v}' not in graph.")
 
-        self.adj[u].add(v)
-        self.adj_t[v].add(u)
+        self._adj[u].add(v)
+        self._adj_t[v].add(u)
 
     ###############
     # remove_edge #
@@ -142,13 +142,13 @@ class Graph:
             u (hashable): The source vertex, which must be in the graph.
             v (hashable): The target vertex, which must be in the graph.
         """
-        if u not in self.adj:
+        if u not in self._adj:
             raise KeyError(f"Vertex '{u}' not in graph.")
-        if v not in self.adj:
+        if v not in self._adj:
             raise KeyError(f"Vertex '{v}' not in graph.")
 
-        self.adj[u].discard(v)
-        self.adj_t[v].discard(u)
+        self._adj[u].discard(v)
+        self._adj_t[v].discard(u)
 
     ############
     # indegree #
@@ -163,7 +163,7 @@ class Graph:
         Returns:
             int: The number of incoming edges.
         """
-        return len(self.adj_t[u])
+        return len(self._adj_t[u])
 
     #############
     # outdegree #
@@ -178,7 +178,7 @@ class Graph:
         Returns:
             int: The number of outgoing edges.
         """
-        return len(self.adj[u])
+        return len(self._adj[u])
 
     ###########
     # is_sink #
@@ -226,7 +226,7 @@ class Graph:
         Returns:
             set: Every vertex in the graph.
         """
-        return set(self.adj)
+        return set(self._adj)
 
     #########
     # sinks #
@@ -238,7 +238,7 @@ class Graph:
         Returns:
             set: Every vertex with no outgoing edges.
         """
-        return {u for u in self.adj if self.is_sink(u)}
+        return {u for u in self._adj if self.is_sink(u)}
 
     ###########
     # sources #
@@ -250,7 +250,7 @@ class Graph:
         Returns:
             set: Every vertex with no incoming edges.
         """
-        return {u for u in self.adj if self.is_source(u)}
+        return {u for u in self._adj if self.is_source(u)}
 
     #########
     # empty #
@@ -262,7 +262,7 @@ class Graph:
         Returns:
             bool: True if the graph has no vertices.
         """
-        if self.adj == {}:
+        if self._adj == {}:
             return True
         else:
             return False
@@ -286,10 +286,10 @@ class Graph:
         if visited is None:
             visited = set()
 
-        if u not in self.adj:
+        if u not in self._adj:
             return visited
 
-        for v in self.adj[u]:
+        for v in self._adj[u]:
             if v not in visited:
                 visited.add(v)
 
