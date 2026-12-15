@@ -1,158 +1,103 @@
 ###########
 # imports #
 ###########
-from litmus.worker import Worker
-import cocotb
+from litmus.machine import Machine
+import cocotb.utils
+
 
 ###########
 # Monitor #
 ###########
-class Monitor(Worker):
+class Monitor(Machine):
 
-    #######
-    # run #
-    #######
-    async def run(self, log):
+    ############
+    # __init__ #
+    ############
+    def __init__(self, interface):
         """
-        Logs signal values sampled from the DUT. Overridden by each subclass.
+        Constructs a Monitor.
 
         Args:
-            log (Log): The log to write to.
+            interface (dict): Each signal mapped to its width in bits, e.g. {"valid": 1, "ready": 1, "wr_data": 8}.
         """
-        pass
+        for sig in interface:
+            if type(interface[sig]) is not int:
+                raise ValueError(f"{sig}: width must be an int.")
 
+            if interface[sig] < 1:
+                raise ValueError(f"{sig}: width must be at least 1.")
 
-################
-# LevelMonitor #
-################
-class LevelMonitor(Monitor):
+        if "valid" in interface:
+            if interface["valid"] != 1:
+                raise ValueError("valid: width must be 1.")
 
-    #######
-    # run #
-    #######
-    async def run(self, log):
+        if "ready" in interface:
+            if interface["ready"] != 1:
+                raise ValueError("ready: width must be 1.")
+
+            if "valid" not in interface:
+                raise ValueError("ready without valid.")
+
+        if "clk" in interface:
+            raise ValueError("'clk' is reserved for the clock.")
+
+        self._interface = dict(interface)
+
+        self._inputs = {"clk": 1}
+
+        for sig in self._interface:
+            self._inputs[sig] = self._interface[sig]
+
+        self._log = []
+
+    ##########
+    # inputs #
+    ##########
+    def inputs(self):
         """
-        Logs signal values every cycle.
+        Returns the input ports, e.g. {"clk": 1, "valid": 1, "ready": 1, "wr_data": 8}.
+
+        Returns:
+            dict: Each input name mapped to its width in bits.
+        """
+        return dict(self._inputs)
+
+    ########
+    # step #
+    ########
+    def step(self, inputs):
+        """
+        Records the transaction at a rising clock edge if the handshake completes.
 
         Args:
-            log (Log): The log to write to.
+            inputs (dict): Each input name mapped to its Logic value sampled at the edge.
         """
-        while True:
-            await cocotb.triggers.RisingEdge(self.handles["clk"])
+        txn = {}
 
-            sigs = {}
+        for sig in self._interface:
+            if sig not in {"valid", "ready"}:
+                txn[sig] = inputs[sig]
 
-            for sig in self.handles:
-                if sig != "clk":
-                    sigs[sig] = self.get(self.handles[sig])
+        if "ready" in self._interface:
+            if inputs["valid"]:
+                if inputs["ready"]:
+                    self._log.append({"time": cocotb.utils.get_sim_time("ns"), "txn": txn})
 
-            log.append({
-                "time": cocotb.utils.get_sim_time("ns"),
-                "name": self.name,
-                "sigs": sigs,
-            })
+        elif "valid" in self._interface:
+            if inputs["valid"]:
+                self._log.append({"time": cocotb.utils.get_sim_time("ns"), "txn": txn})
 
+        else:
+            self._log.append({"time": cocotb.utils.get_sim_time("ns"), "txn": txn})
 
-#####################
-# TransitionMonitor #
-#####################
-class TransitionMonitor(Monitor):
-
-    #######
-    # run #
-    #######
-    async def run(self, log):
+    ########
+    # dump #
+    ########
+    def dump(self):
         """
-        Logs signal values in each cycle any of them changes.
+        Returns the recorded transactions, e.g. {"log": [{"time": 20, "txn": {...}}]}.
 
-        Args:
-            log (Log): The log to write to.
+        Returns:
+            dict: The log of recorded transactions.
         """
-        last = None
-
-        while True:
-            await cocotb.triggers.RisingEdge(self.handles["clk"])
-
-            sigs = {}
-
-            for sig in self.handles:
-                if sig != "clk":
-                    sigs[sig] = self.get(self.handles[sig])
-
-            if sigs != last:
-                log.append({
-                    "time": cocotb.utils.get_sim_time("ns"),
-                    "name": self.name,
-                    "sigs": sigs,
-                })
-
-                last = sigs
-
-
-####################
-# ValidOnlyMonitor #
-####################
-class ValidOnlyMonitor(Monitor):
-
-    #######
-    # run #
-    #######
-    async def run(self, log):
-        """
-        Logs signal values in each cycle valid is high.
-
-        Args:
-            log (Log): The log to write to.
-        """
-        while True:
-            await cocotb.triggers.RisingEdge(self.handles["clk"])
-
-            valid = self.get(self.handles["valid"])
-
-            if valid:
-                sigs = {}
-
-                for sig in self.handles:
-                    if sig not in {"clk", "valid"}:
-                        sigs[sig] = self.get(self.handles[sig])
-
-                log.append({
-                    "time": cocotb.utils.get_sim_time("ns"),
-                    "name": self.name,
-                    "sigs": sigs,
-                })
-
-
-#####################
-# ValidReadyMonitor #
-#####################
-class ValidReadyMonitor(Monitor):
-
-    #######
-    # run #
-    #######
-    async def run(self, log):
-        """
-        Logs signal values in each cycle valid and ready are both high.
-
-        Args:
-            log (Log): The log to write to.
-        """
-        while True:
-            await cocotb.triggers.RisingEdge(self.handles["clk"])
-
-            valid = self.get(self.handles["valid"])
-            ready = self.get(self.handles["ready"])
-
-            if valid and ready:
-                sigs = {}
-
-                for sig in self.handles:
-                    if sig not in {"clk", "valid", "ready"}:
-                        sigs[sig] = self.get(self.handles[sig])
-
-                log.append({
-                    "time": cocotb.utils.get_sim_time("ns"),
-                    "name": self.name,
-                    "sigs": sigs,
-                })
+        return {"log": self._log}
