@@ -21,7 +21,7 @@ COCOTB_RESULTS_FILE = $(SIM_BUILD)/results.xml
 
 export LITMUS_LOG_FILE = $(SIM_BUILD)/log.json
 
-TOPLEVEL = top
+TOPLEVEL ?= top
 COCOTB_TEST_MODULES = test
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
