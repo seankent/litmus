@@ -207,6 +207,8 @@ class Dut(Component):
         Args:
             handles (dict): Each port name mapped to the Handle it is connected to.
         """
+        await cocotb.triggers.ReadWrite()
+
         self.sync(handles)
 
         while True:
