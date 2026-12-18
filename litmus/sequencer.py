@@ -21,44 +21,40 @@ class Sequencer(Machine):
         Constructs a Sequencer.
 
         Args:
-            interfaces (dict): Each interface name mapped to its signals and widths, e.g.
-                {"write": {"valid": 1, "ready": 1, "wr_data": 8}}.
+            interfaces (dict): Each interface name mapped to its flow control and payload, e.g.
+                {"write": {"flow": "valid-ready", "payload": {"wr_data": 8}}}.
             sequence (Sequence): The items to send.
             drain (int): The cycles to keep running once the sequence is empty.
         """
         for itf in interfaces:
-            for sig in interfaces[itf]:
-                if type(interfaces[itf][sig]) is not int:
+            for key in interfaces[itf]:
+                if key not in {"flow", "payload"}:
+                    raise ValueError(f"{itf}: unknown key '{key}'.")
+
+            if interfaces[itf]["flow"] not in {"none", "valid-only", "valid-ready"}:
+                raise ValueError(f"{itf}: unknown flow '{interfaces[itf]['flow']}'.")
+
+            for sig in interfaces[itf]["payload"]:
+                if type(interfaces[itf]["payload"][sig]) is not int:
                     raise ValueError(f"{itf}.{sig}: width must be an int.")
 
-                if interfaces[itf][sig] < 1:
+                if interfaces[itf]["payload"][sig] < 1:
                     raise ValueError(f"{itf}.{sig}: width must be at least 1.")
 
-            if "valid" in interfaces[itf]:
-                if interfaces[itf]["valid"] != 1:
-                    raise ValueError(f"{itf}.valid: width must be 1.")
-
-            if "ready" in interfaces[itf]:
-                if interfaces[itf]["ready"] != 1:
-                    raise ValueError(f"{itf}.ready: width must be 1.")
-
-                if "valid" not in interfaces[itf]:
-                    raise ValueError(f"{itf}: ready without valid.")
-
-        self._interfaces = {}
-
-        for itf in interfaces:
-            self._interfaces[itf] = dict(interfaces[itf])
+        self._interfaces = interfaces
 
         self._inputs = {"clk": 1}
         self._outputs = {}
 
         for itf in self._interfaces:
-            for sig in self._interfaces[itf]:
-                if sig == "ready":
-                    self._inputs[f"{itf}.{sig}"] = self._interfaces[itf][sig]
-                else:
-                    self._outputs[f"{itf}.{sig}"] = self._interfaces[itf][sig]
+            if self._interfaces[itf]["flow"] == "valid-ready":
+                self._inputs[f"{itf}.ready"] = 1
+
+            if self._interfaces[itf]["flow"] in {"valid-only", "valid-ready"}:
+                self._outputs[f"{itf}.valid"] = 1
+
+            for sig in self._interfaces[itf]["payload"]:
+                self._outputs[f"{itf}.txn.{sig}"] = self._interfaces[itf]["payload"][sig]
 
         if sequence is None:
             self._sequence = Sequence()
@@ -66,15 +62,14 @@ class Sequencer(Machine):
             self._sequence = sequence
 
         self._drain = drain
-        self._last = {}
         self._remaining = {}
+        self._last = {}
 
         for itf in self._interfaces:
             self._last[itf] = {}
 
-            for sig in self._interfaces[itf]:
-                if sig not in {"valid", "ready"}:
-                    self._last[itf][sig] = Logic("x" * self._interfaces[itf][sig])
+            for sig in self._interfaces[itf]["payload"]:
+                self._last[itf][sig] = Logic("x" * self._interfaces[itf]["payload"][sig])
 
     ##########
     # inputs #
@@ -93,7 +88,7 @@ class Sequencer(Machine):
     ###########
     def outputs(self):
         """
-        Returns the output ports, e.g. {"write.valid": 1, "write.wr_data": 8}.
+        Returns the output ports, e.g. {"write.valid": 1, "write.txn.wr_data": 8}.
 
         Returns:
             dict: Each output name mapped to its width in bits.
@@ -121,7 +116,7 @@ class Sequencer(Machine):
                     raise ValueError(f"{u.itf}: more than one send ready at once.")
 
                 for sig in u.txn:
-                    if sig not in self._last[u.itf]:
+                    if sig not in self._interfaces[u.itf]["payload"]:
                         raise ValueError(f"{u}: '{sig}' is not a payload signal of '{u.itf}'.")
 
                 sends[u.itf] = u
@@ -129,24 +124,23 @@ class Sequencer(Machine):
         outputs = {}
 
         for itf in self._interfaces:
-            if itf in sends:
-                if "valid" in self._interfaces[itf]:
+            if self._interfaces[itf]["flow"] in {"valid-only", "valid-ready"}:
+                if itf in sends:
                     outputs[f"{itf}.valid"] = Logic("1")
-
-                for sig in self._last[itf]:
-                    if sig in sends[itf].txn:
-                        outputs[f"{itf}.{sig}"] = sends[itf].txn[sig]
-                    else:
-                        outputs[f"{itf}.{sig}"] = Logic("x" * self._interfaces[itf][sig])
-            else:
-                if "valid" in self._interfaces[itf]:
+                else:
                     outputs[f"{itf}.valid"] = Logic("0")
 
-                for sig in self._last[itf]:
-                    if "valid" in self._interfaces[itf]:
-                        outputs[f"{itf}.{sig}"] = Logic("x" * self._interfaces[itf][sig])
+            for sig in self._interfaces[itf]["payload"]:
+                if itf in sends:
+                    if sig in sends[itf].txn:
+                        outputs[f"{itf}.txn.{sig}"] = sends[itf].txn[sig]
                     else:
-                        outputs[f"{itf}.{sig}"] = self._last[itf][sig]
+                        outputs[f"{itf}.txn.{sig}"] = Logic("x" * self._interfaces[itf]["payload"][sig])
+                else:
+                    if self._interfaces[itf]["flow"] == "none":
+                        outputs[f"{itf}.txn.{sig}"] = self._last[itf][sig]
+                    else:
+                        outputs[f"{itf}.txn.{sig}"] = Logic("x" * self._interfaces[itf]["payload"][sig])
 
         return outputs
 
@@ -164,18 +158,18 @@ class Sequencer(Machine):
             if isinstance(u, Send):
                 retire = False
 
-                if "ready" in self._interfaces[u.itf]:
+                if self._interfaces[u.itf]["flow"] == "valid-ready":
                     if inputs[f"{u.itf}.ready"]:
                         retire = True
                 else:
                     retire = True
 
                 if retire:
-                    for sig in self._last[u.itf]:
+                    for sig in self._interfaces[u.itf]["payload"]:
                         if sig in u.txn:
                             self._last[u.itf][sig] = u.txn[sig]
                         else:
-                            self._last[u.itf][sig] = Logic("x" * self._interfaces[u.itf][sig])
+                            self._last[u.itf][sig] = Logic("x" * self._interfaces[u.itf]["payload"][sig])
 
                     self._sequence.retire(u)
 
