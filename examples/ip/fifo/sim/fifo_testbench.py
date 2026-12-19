@@ -37,11 +37,13 @@ class FifoTestbench(litmus.Testbench):
 
         self.add("seq", litmus.Sequencer(
             interfaces = {
-                "reset": {"rst": 1},
+                "reset": {
+                    "flow": "level",
+                    "payload": {"rst": 1},
+                },
                 "write": {
-                    "valid": 1,
-                    "ready": 1,
-                    "wr_data": width,
+                    "flow": "valid-ready",
+                    "payload": {"wr_data": width},
                 },
             },
             sequence = sequence,
@@ -53,20 +55,12 @@ class FifoTestbench(litmus.Testbench):
             idle_stall_dist = idle_stall_dist,
         ))
 
-        self.add("wr_monitor", litmus.Monitor(
-            interface = {
-                "valid": 1,
-                "ready": 1,
-                "wr_data": width,
-            },
+        self.add("wr_monitor", litmus.ValidReadyMonitor(
+            payload = {"wr_data": width},
         ))
 
-        self.add("rd_monitor", litmus.Monitor(
-            interface = {
-                "valid": 1,
-                "ready": 1,
-                "rd_data": width,
-            },
+        self.add("rd_monitor", litmus.ValidReadyMonitor(
+            payload = {"rd_data": width},
         ))
 
         self.net("clk", 1)
@@ -90,10 +84,11 @@ class FifoTestbench(litmus.Testbench):
         self.conn("dut.rd_data", "rd_data")
 
         self.conn("seq.clk", "clk")
-        self.conn("seq.reset.rst", "rst")
+        self.conn("seq.reset.txn.rst", "rst")
         self.conn("seq.write.valid", "wr_valid")
         self.conn("seq.write.ready", "wr_ready")
-        self.conn("seq.write.wr_data", "wr_data")
+        self.conn("seq.write.txn.wr_data", "wr_data")
+
 
         self.conn("rd_responder.clk", "clk")
         self.conn("rd_responder.valid", "rd_valid")
@@ -102,9 +97,9 @@ class FifoTestbench(litmus.Testbench):
         self.conn("wr_monitor.clk", "clk")
         self.conn("wr_monitor.valid", "wr_valid")
         self.conn("wr_monitor.ready", "wr_ready")
-        self.conn("wr_monitor.wr_data", "wr_data")
+        self.conn("wr_monitor.txn.wr_data", "wr_data")
 
         self.conn("rd_monitor.clk", "clk")
         self.conn("rd_monitor.valid", "rd_valid")
         self.conn("rd_monitor.ready", "rd_ready")
-        self.conn("rd_monitor.rd_data", "rd_data")
+        self.conn("rd_monitor.txn.rd_data", "rd_data")

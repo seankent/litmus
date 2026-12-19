@@ -32,18 +32,21 @@ class DffTestbench(litmus.Testbench):
 
         self.add("seq", litmus.Sequencer(
             interfaces = {
-                "reset": {"rst": 1},
+                "reset": {
+                    "flow": "level",
+                    "payload": {"rst": 1},
+                },
                 "write": {
-                    "valid": 1,
-                    "d": width,
+                    "flow": "valid-only",
+                    "payload": {"d": width},
                 },
             },
             sequence = sequence,
             drain = drain,
         ))
 
-        self.add("monitor", litmus.Monitor(
-            interface = {
+        self.add("monitor", litmus.LevelMonitor(
+            payload = {
                 "rst": 1,
                 "en": 1,
                 "d": width,
@@ -66,12 +69,12 @@ class DffTestbench(litmus.Testbench):
         self.conn("dut.q", "q")
 
         self.conn("seq.clk", "clk")
-        self.conn("seq.reset.rst", "rst")
+        self.conn("seq.reset.txn.rst", "rst")
         self.conn("seq.write.valid", "en")
-        self.conn("seq.write.d", "d")
+        self.conn("seq.write.txn.d", "d")
 
         self.conn("monitor.clk", "clk")
-        self.conn("monitor.rst", "rst")
-        self.conn("monitor.en", "en")
-        self.conn("monitor.d", "d")
-        self.conn("monitor.q", "q")
+        self.conn("monitor.txn.rst", "rst")
+        self.conn("monitor.txn.en", "en")
+        self.conn("monitor.txn.d", "d")
+        self.conn("monitor.txn.q", "q")
