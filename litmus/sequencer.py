@@ -31,7 +31,7 @@ class Sequencer(Machine):
                 if key not in {"flow", "payload"}:
                     raise ValueError(f"{itf}: unknown key '{key}'.")
 
-            if interfaces[itf]["flow"] not in {"none", "valid-only", "valid-ready"}:
+            if interfaces[itf]["flow"] not in {"level", "valid-only", "valid-ready"}:
                 raise ValueError(f"{itf}: unknown flow '{interfaces[itf]['flow']}'.")
 
             for sig in interfaces[itf]["payload"]:
@@ -137,7 +137,7 @@ class Sequencer(Machine):
                     else:
                         outputs[f"{itf}.txn.{sig}"] = Logic("x" * self._interfaces[itf]["payload"][sig])
                 else:
-                    if self._interfaces[itf]["flow"] == "none":
+                    if self._interfaces[itf]["flow"] == "level":
                         outputs[f"{itf}.txn.{sig}"] = self._last[itf][sig]
                     else:
                         outputs[f"{itf}.txn.{sig}"] = Logic("x" * self._interfaces[itf]["payload"][sig])
